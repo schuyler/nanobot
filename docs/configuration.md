@@ -829,3 +829,16 @@ Disabled skills are excluded from the main agent's skill summary, from always-on
 | Option | Default | Description |
 |--------|---------|-------------|
 | `agents.defaults.disabledSkills` | `[]` | List of skill directory names to exclude from loading. Applies to both built-in skills and workspace skills. |
+
+## Subsystem Providers
+
+The Consolidator and Dream subsystems default to the main agent's provider and model. Use `agents.defaults.consolidator` and `agents.defaults.dream` to route their LLM calls to a different provider or model.
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `agents.defaults.consolidator.provider` | `null` | Provider name for Consolidator LLM calls. Falls back to main provider when null. |
+| `agents.defaults.consolidator.model` | `null` | Model for Consolidator LLM calls. Falls back to main model when null. |
+| `agents.defaults.dream.provider` | `null` | Provider name for Dream LLM calls. Falls back to main provider when null. |
+| `agents.defaults.dream.modelOverride` | `null` | Model for Dream LLM calls. Falls back to main model when null. Also accepted as `model` in config. |
+
+The `provider` value must match a registry key defined in `providers` (e.g. `"custom"`, `"ollama"`, `"vllm"`). See [memory.md](memory.md#consolidator) for configuration examples.

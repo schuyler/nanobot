@@ -31,6 +31,19 @@ class ChannelsConfig(Base):
     transcription_provider: str = "groq"  # Voice transcription backend: "groq" or "openai"
 
 
+class ConsolidatorConfig(Base):
+    """Consolidator provider configuration.
+
+    Both fields default to None, which routes Consolidator calls through the
+    main agent's provider and model. Set provider to a named provider key (e.g.
+    "custom") to send Consolidator LLM calls to a separate endpoint — useful on
+    --parallel 1 llama.cpp instances to prevent KV cache eviction.
+    """
+
+    provider: str | None = None  # Provider name for Consolidator LLM calls; falls back to main provider
+    model: str | None = None  # Model for Consolidator LLM calls; falls back to main model
+
+
 class DreamConfig(Base):
     """Dream memory consolidation configuration."""
 
@@ -38,6 +51,7 @@ class DreamConfig(Base):
 
     interval_h: int = Field(default=2, ge=1)  # Every 2 hours by default
     cron: str | None = Field(default=None, exclude=True)  # Legacy compatibility override
+    provider: str | None = None  # Provider name for Dream LLM calls
     model_override: str | None = Field(
         default=None,
         validation_alias=AliasChoices("modelOverride", "model", "model_override"),
@@ -90,6 +104,7 @@ class AgentDefaults(Base):
         serialization_alias="idleCompactAfterMinutes",
     )  # Auto-compact idle threshold in minutes (0 = disabled)
     dream: DreamConfig = Field(default_factory=DreamConfig)
+    consolidator: ConsolidatorConfig = Field(default_factory=ConsolidatorConfig)
 
 
 class AgentsConfig(Base):
