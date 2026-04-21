@@ -42,7 +42,7 @@ from nanobot.utils.helpers import truncate_text as truncate_text_fn
 from nanobot.utils.runtime import EMPTY_FINAL_RESPONSE_MESSAGE
 
 if TYPE_CHECKING:
-    from nanobot.config.schema import ChannelsConfig, ExecToolConfig, ToolsConfig, WebToolsConfig
+    from nanobot.config.schema import ChannelsConfig, DreamConfig, ExecToolConfig, ToolsConfig, WebToolsConfig
     from nanobot.cron.service import CronService
 
 
@@ -161,6 +161,11 @@ class AgentLoop:
         unified_session: bool = False,
         disabled_skills: list[str] | None = None,
         tools_config: ToolsConfig | None = None,
+        consolidator_provider: LLMProvider | None = None,
+        consolidator_model: str | None = None,
+        dream_provider: LLMProvider | None = None,
+        dream_model: str | None = None,
+        dream_config: DreamConfig | None = None,
     ):
         from nanobot.config.schema import ExecToolConfig, ToolsConfig, WebToolsConfig
 
@@ -227,25 +232,32 @@ class AgentLoop:
         self._concurrency_gate: asyncio.Semaphore | None = (
             asyncio.Semaphore(_max) if _max > 0 else None
         )
+        _cons_provider = consolidator_provider or provider
+        _cons_model = consolidator_model or self.model
         self.consolidator = Consolidator(
             store=self.context.memory,
-            provider=provider,
-            model=self.model,
+            provider=_cons_provider,
+            model=_cons_model,
             sessions=self.sessions,
             context_window_tokens=self.context_window_tokens,
             build_messages=self.context.build_messages,
             get_tool_definitions=self.tools.get_definitions,
-            max_completion_tokens=provider.generation.max_tokens,
+            max_completion_tokens=_cons_provider.generation.max_tokens,
         )
         self.auto_compact = AutoCompact(
             sessions=self.sessions,
             consolidator=self.consolidator,
             session_ttl_minutes=session_ttl_minutes,
         )
+        from nanobot.config.schema import DreamConfig as _DreamConfig
+        _dc = dream_config or _DreamConfig()
         self.dream = Dream(
             store=self.context.memory,
-            provider=provider,
-            model=self.model,
+            provider=dream_provider or provider,
+            model=dream_model or self.model,
+            max_batch_size=_dc.max_batch_size,
+            max_iterations=_dc.max_iterations,
+            annotate_line_ages=_dc.annotate_line_ages,
         )
         self._register_default_tools()
         if _tc.my.enable:

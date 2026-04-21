@@ -140,6 +140,8 @@ That turns memory from a silent mutation into an auditable process.
 
 ## Configuration
 
+### Dream
+
 Dream is configured under `agents.defaults.dream`:
 
 ```json
@@ -148,9 +150,10 @@ Dream is configured under `agents.defaults.dream`:
     "defaults": {
       "dream": {
         "intervalH": 2,
+        "provider": null,
         "modelOverride": null,
         "maxBatchSize": 20,
-        "maxIterations": 10
+        "maxIterations": 15
       }
     }
   }
@@ -160,12 +163,14 @@ Dream is configured under `agents.defaults.dream`:
 | Field | Meaning |
 |-------|---------|
 | `intervalH` | How often Dream runs, in hours |
-| `modelOverride` | Optional Dream-specific model override |
+| `provider` | Provider name for Dream LLM calls (falls back to the main agent's provider when null) |
+| `modelOverride` | Model for Dream LLM calls (falls back to the main agent's model when null) |
 | `maxBatchSize` | How many history entries Dream processes per run |
 | `maxIterations` | The tool budget for Dream's editing phase |
 
 In practical terms:
 
+- `provider: null` means Dream uses the same provider as the main agent. Set it to a named provider (e.g. `"custom"`) to route Dream calls to a different endpoint.
 - `modelOverride: null` means Dream uses the same model as the main agent. Set it only if you want Dream to run on a different model.
 - `maxBatchSize` controls how many new `history.jsonl` entries Dream consumes in one run. Larger batches catch up faster; smaller batches are lighter and steadier.
 - `maxIterations` limits how many read/edit steps Dream can take while updating `SOUL.md`, `USER.md`, and `MEMORY.md`. It is a safety budget, not a quality score.
@@ -175,6 +180,85 @@ Legacy note:
 
 - Older source-based configs may still contain `dream.cron`. nanobot continues to honor it for backward compatibility, but new configs should use `intervalH`.
 - Older source-based configs may still contain `dream.model`. nanobot continues to honor it for backward compatibility, but new configs should use `modelOverride`.
+
+### Consolidator
+
+The Consolidator is configured under `agents.defaults.consolidator`:
+
+```json
+{
+  "agents": {
+    "defaults": {
+      "consolidator": {
+        "provider": null,
+        "model": null
+      }
+    }
+  }
+}
+```
+
+| Field | Meaning |
+|-------|---------|
+| `provider` | Provider name for Consolidator LLM calls (falls back to the main agent's provider when null) |
+| `model` | Model for Consolidator LLM calls (falls back to the main agent's model when null) |
+
+Both fields default to null, which routes Consolidator calls through the main agent's provider and model.
+
+#### Routing subsystems to a separate provider
+
+On a `--parallel 1` llama.cpp instance, Consolidator LLM calls share the KV cache slot with the main conversation. Routing consolidation to a different provider or slot prevents cache eviction.
+
+**Main agent on `custom` (GPU), consolidation on `vllm` (CPU)** — run a lighter model for consolidation on a second server:
+
+```json
+{
+  "providers": {
+    "custom": {
+      "apiKey": null,
+      "apiBase": "http://localhost:8080/v1"
+    },
+    "vllm": {
+      "apiKey": null,
+      "apiBase": "http://localhost:8081/v1"
+    }
+  },
+  "agents": {
+    "defaults": {
+      "provider": "custom",
+      "model": "gemma-4-27b",
+      "consolidator": {
+        "provider": "vllm",
+        "model": "gemma-4-12b-e2b"
+      },
+      "dream": {
+        "provider": "vllm",
+        "model": "gemma-4-12b-e2b"
+      }
+    }
+  }
+}
+```
+
+**Lighter model on the same provider** — use a smaller model for consolidation without changing the provider:
+
+```json
+{
+  "agents": {
+    "defaults": {
+      "model": "gemma-4-27b",
+      "consolidator": {
+        "model": "gemma-4-12b-e2b"
+      },
+      "dream": {
+        "model": "gemma-4-12b-e2b"
+      }
+    }
+  }
+}
+```
+
+The `provider` value must be a registry key defined in `providers` (e.g. `"custom"`, `"ollama"`, `"vllm"`). When only `model` is set (without `provider`), the subsystem uses the main provider with the specified model. When only `provider` is set, the subsystem uses that provider with the main agent's model.
 
 ## In Practice
 
