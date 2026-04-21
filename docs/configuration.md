@@ -207,6 +207,28 @@ Connects directly to any OpenAI-compatible endpoint — llama.cpp, Together AI, 
 >
 > In short: **chat-completions-compatible endpoint → `custom`**; **Responses-compatible endpoint → `azure_openai`**.
 
+**Provider config fields** (apply to `custom` and every other named provider):
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `apiKey` | string or null | API key. Set to `null` for local servers that don't require authentication. |
+| `apiBase` | string or null | Base URL override, e.g. `https://api.yourprovider.com/v1`. |
+| `extraHeaders` | object or null | Key-value pairs injected into every request header, e.g. `{"APP-Code": "your-code"}` for AiHubMix. |
+| `extraBody` | object or null | Key-value pairs injected into every request body. Use `{"id_slot": 0}` for llama.cpp slot pinning. |
+
+Example using `extraBody` for llama.cpp slot pinning:
+```json
+{
+  "providers": {
+    "custom": {
+      "apiKey": null,
+      "apiBase": "http://localhost:8080/v1",
+      "extraBody": { "id_slot": 0 }
+    }
+  }
+}
+```
+
 </details>
 
 <details>

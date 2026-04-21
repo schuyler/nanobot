@@ -825,3 +825,133 @@ def test_kimi_k2_thinking_series_no_thinking_injection() -> None:
     """kimi-k2-thinking series models must NOT receive extra_body.thinking."""
     kw = _build_kwargs_for("moonshot", "kimi-k2-thinking", reasoning_effort="high")
     assert "extra_body" not in kw
+
+
+# ---------------------------------------------------------------------------
+# Config extra_body support
+# ---------------------------------------------------------------------------
+
+def test_config_extra_body_appears_in_build_kwargs() -> None:
+    """Config extra_body entries should appear in _build_kwargs output."""
+    with patch("nanobot.providers.openai_compat_provider.AsyncOpenAI"):
+        provider = OpenAICompatProvider(
+            api_key="k",
+            default_model="some-model",
+            extra_body={"id_slot": 0, "custom_param": "value"},
+        )
+    kw = provider._build_kwargs(
+        messages=[{"role": "user", "content": "hi"}],
+        tools=None, model="some-model", max_tokens=1024, temperature=0.7,
+        reasoning_effort=None, tool_choice=None,
+    )
+    assert kw["extra_body"] == {"id_slot": 0, "custom_param": "value"}
+
+
+def test_config_extra_body_overridden_by_dynamic_thinking() -> None:
+    """Dynamic thinking extra_body entries override config extra_body on conflict."""
+    spec = find_by_name("dashscope")
+    with patch("nanobot.providers.openai_compat_provider.AsyncOpenAI"):
+        provider = OpenAICompatProvider(
+            api_key="k",
+            default_model="qwen3-plus",
+            extra_body={"id_slot": 0, "enable_thinking": False},
+            spec=spec,
+        )
+    kw = provider._build_kwargs(
+        messages=[{"role": "user", "content": "hi"}],
+        tools=None, model="qwen3-plus", max_tokens=1024, temperature=0.7,
+        reasoning_effort="medium", tool_choice=None,
+    )
+    # enable_thinking overridden by dynamic logic; id_slot preserved
+    assert kw["extra_body"]["enable_thinking"] is True
+    assert kw["extra_body"]["id_slot"] == 0
+
+
+def test_config_extra_body_overridden_by_kimi_thinking() -> None:
+    """Kimi thinking injection overrides config extra_body thinking key."""
+    spec = find_by_name("moonshot")
+    with patch("nanobot.providers.openai_compat_provider.AsyncOpenAI"):
+        provider = OpenAICompatProvider(
+            api_key="k",
+            default_model="kimi-k2.6",
+            extra_body={"id_slot": 0, "thinking": {"type": "disabled"}},
+            spec=spec,
+        )
+    kw = provider._build_kwargs(
+        messages=[{"role": "user", "content": "hi"}],
+        tools=None, model="kimi-k2.6", max_tokens=1024, temperature=1.0,
+        reasoning_effort="medium", tool_choice=None,
+    )
+    # Dynamic Kimi path overwrites the "thinking" key; id_slot is preserved
+    assert kw["extra_body"]["thinking"] == {"type": "enabled"}
+    assert kw["extra_body"]["id_slot"] == 0
+
+
+def test_no_config_extra_body_no_extra_body_key() -> None:
+    """Without config extra_body and no dynamic logic, extra_body key absent."""
+    spec = find_by_name("openai")
+    with patch("nanobot.providers.openai_compat_provider.AsyncOpenAI"):
+        provider = OpenAICompatProvider(
+            api_key="k",
+            default_model="gpt-4o",
+            spec=spec,
+        )
+    kw = provider._build_kwargs(
+        messages=[{"role": "user", "content": "hi"}],
+        tools=None, model="gpt-4o", max_tokens=1024, temperature=0.7,
+        reasoning_effort=None, tool_choice=None,
+    )
+    assert "extra_body" not in kw
+
+
+def test_empty_config_extra_body_no_extra_body_key() -> None:
+    """Empty dict extra_body should not inject extra_body key."""
+    with patch("nanobot.providers.openai_compat_provider.AsyncOpenAI"):
+        provider = OpenAICompatProvider(
+            api_key="k",
+            default_model="some-model",
+            extra_body={},
+        )
+    kw = provider._build_kwargs(
+        messages=[{"role": "user", "content": "hi"}],
+        tools=None, model="some-model", max_tokens=1024, temperature=0.7,
+        reasoning_effort=None, tool_choice=None,
+    )
+    assert "extra_body" not in kw
+
+
+def test_anthropic_config_extra_body_in_build_kwargs() -> None:
+    """Anthropic provider should pass config extra_body through to kwargs."""
+    from nanobot.providers.anthropic_provider import AnthropicProvider
+
+    with patch("anthropic.AsyncAnthropic"):
+        provider = AnthropicProvider(
+            api_key="k",
+            default_model="claude-sonnet-4-20250514",
+            extra_body={"id_slot": 1},
+        )
+    kw = provider._build_kwargs(
+        messages=[{"role": "user", "content": "hi"}],
+        tools=None, model="claude-sonnet-4-20250514", max_tokens=1024,
+        temperature=0.7, reasoning_effort=None, tool_choice=None,
+        supports_caching=False,
+    )
+    assert kw["extra_body"] == {"id_slot": 1}
+
+
+def test_anthropic_no_config_extra_body_no_key() -> None:
+    """Anthropic provider without extra_body should not have extra_body in kwargs."""
+    from nanobot.providers.anthropic_provider import AnthropicProvider
+
+    with patch("anthropic.AsyncAnthropic"):
+        provider = AnthropicProvider(
+            api_key="k",
+            default_model="claude-sonnet-4-20250514",
+        )
+    kw = provider._build_kwargs(
+        messages=[{"role": "user", "content": "hi"}],
+        tools=None, model="claude-sonnet-4-20250514", max_tokens=1024,
+        temperature=0.7, reasoning_effort=None, tool_choice=None,
+        supports_caching=False,
+    )
+    assert "extra_body" not in kw
