@@ -181,11 +181,13 @@ class OpenAICompatProvider(LLMProvider):
         api_base: str | None = None,
         default_model: str = "gpt-4o",
         extra_headers: dict[str, str] | None = None,
+        extra_body: dict[str, Any] | None = None,
         spec: ProviderSpec | None = None,
     ):
         super().__init__(api_key, api_base)
         self.default_model = default_model
         self.extra_headers = extra_headers or {}
+        self.extra_body = extra_body or {}
         self._spec = spec
 
         if api_key and spec and spec.env_key:
@@ -369,6 +371,10 @@ class OpenAICompatProvider(LLMProvider):
             "model": model_name,
             "messages": self._sanitize_messages(self._sanitize_empty_content(messages)),
         }
+
+        # Config-level extra_body: applied first so dynamic entries override.
+        if self.extra_body:
+            kwargs.setdefault("extra_body", {}).update(self.extra_body)
 
         # GPT-5 and reasoning models (o1/o3/o4) reject temperature when
         # reasoning_effort is active.  Only include it when safe.

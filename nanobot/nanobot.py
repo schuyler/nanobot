@@ -159,6 +159,7 @@ def _make_provider(config: Any) -> Any:
             api_base=config.get_api_base(model),
             default_model=model,
             extra_headers=p.extra_headers if p else None,
+            extra_body=p.extra_body if p else None,
         )
     else:
         from nanobot.providers.openai_compat_provider import OpenAICompatProvider
@@ -168,6 +169,7 @@ def _make_provider(config: Any) -> Any:
             api_base=config.get_api_base(model),
             default_model=model,
             extra_headers=p.extra_headers if p else None,
+            extra_body=p.extra_body if p else None,
             spec=spec,
         )
 

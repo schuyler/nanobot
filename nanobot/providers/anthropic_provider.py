@@ -34,10 +34,12 @@ class AnthropicProvider(LLMProvider):
         api_base: str | None = None,
         default_model: str = "claude-sonnet-4-20250514",
         extra_headers: dict[str, str] | None = None,
+        extra_body: dict[str, Any] | None = None,
     ):
         super().__init__(api_key, api_base)
         self.default_model = default_model
         self.extra_headers = extra_headers or {}
+        self.extra_body = extra_body or {}
 
         from anthropic import AsyncAnthropic
 
@@ -465,6 +467,9 @@ class AnthropicProvider(LLMProvider):
 
         if self.extra_headers:
             kwargs["extra_headers"] = self.extra_headers
+
+        if self.extra_body:
+            kwargs["extra_body"] = dict(self.extra_body)
 
         return kwargs
 
